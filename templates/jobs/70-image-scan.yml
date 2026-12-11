@@ -5,7 +5,7 @@
 # =============================================================================
 
 dsp-image-scan:
-  extends: .dsp_base
+  extends: [.dsp_base, .dsp_runner_arm]
   stage: image-scan
   image:
     name: $DSP_TRIVY_IMAGE
@@ -45,7 +45,7 @@ dsp-image-scan:
         rc=0
         trivy image "$@" --platform "$p" --format json --output "trivy-image-$slug.json" "$DSP_IMAGE_REF" || rc=$?
         trivy convert --format table "trivy-image-$slug.json" || true
-        n=$(grep -o '"VulnerabilityID"' "trivy-image-$slug.json" 2>/dev/null | wc -l | tr -d ' ')
+        n=$(grep -o '"VulnerabilityID"' "trivy-image-$slug.json" 2>/dev/null | wc -l | tr -d ' ' || true)
         TOTAL=$((TOTAL + n))
         case "$rc" in
           0)  ;;

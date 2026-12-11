@@ -5,7 +5,7 @@
 # =============================================================================
 
 dsp-sca-sbom:
-  extends: .dsp_base
+  extends: [.dsp_base, .dsp_runner_arm]
   stage: scan
   image:
     name: $DSP_TRIVY_IMAGE
@@ -26,7 +26,7 @@ dsp-sca-sbom:
       # DSP_SBOM_EXTRA_ARGS is intentionally word-split (e.g. "--skip-dirs tests")
       trivy fs --format cyclonedx --output sbom.cdx.json ${DSP_SBOM_EXTRA_ARGS:-} "$DSP_SBOM_PATH"
       [ -s sbom.cdx.json ] || { dsp_err "SBOM was not produced"; exit 1; }
-      COMPONENTS=$(grep -o '"bom-ref"' sbom.cdx.json | wc -l | tr -d ' ')
+      COMPONENTS=$(grep -o '"bom-ref"' sbom.cdx.json | wc -l | tr -d ' ' || true)
       dsp_pass sbom "CycloneDX SBOM generated ($COMPONENTS entries)"
   artifacts:
     when: always

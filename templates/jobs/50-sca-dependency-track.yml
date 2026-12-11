@@ -6,7 +6,7 @@
 # =============================================================================
 
 dsp-sca-dependency-track:
-  extends: .dsp_base
+  extends: [.dsp_base, .dsp_runner_arm]
   stage: analyze
   image: $DSP_TOOLS_IMAGE
   rules:
@@ -52,7 +52,7 @@ dsp-sca-dependency-track:
 
       EXCL='[]'
       if [ -n "${DSP_DTRACK_EXCLUDE_FILE:-}" ] && [ -f "$DSP_DTRACK_EXCLUDE_FILE" ]; then
-        EXCL=$(grep -Ev '^[[:space:]]*(#|$)' "$DSP_DTRACK_EXCLUDE_FILE" | awk '{print $1}' | jq -R . | jq -s .)
+        EXCL=$(grep -Ev '^[[:space:]]*(#|$)' "$DSP_DTRACK_EXCLUDE_FILE" | awk '{print $1}' | jq -R . | jq -s . || true)
         dsp_log "excluded IDs from $DSP_DTRACK_EXCLUDE_FILE: $(echo "$EXCL" | jq -r 'join(", ")')"
       fi
       count() {
