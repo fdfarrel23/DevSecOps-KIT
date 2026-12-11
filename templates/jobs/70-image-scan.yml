@@ -5,7 +5,7 @@
 # =============================================================================
 
 dsp-image-scan:
-  extends: [.dsp_base, .dsp_runner_arm]
+  extends: .dsp_base
   stage: image-scan
   image:
     name: $DSP_TRIVY_IMAGE

@@ -6,7 +6,7 @@
 # =============================================================================
 
 dsp-sca-dependency-track:
-  extends: [.dsp_base, .dsp_runner_arm]
+  extends: .dsp_base
   stage: analyze
   image: $DSP_TOOLS_IMAGE
   rules:
