@@ -17,7 +17,7 @@ Most "DevSecOps templates" run six scanners, set every job to `allow_failure: tr
 it security. This one is opinionated the other way:
 
 - **Gates block by default.** Every scanner maps to one contract: `enforce`, `warn` or `off`. You loosen it on purpose, per tool, in one file.
-- **Only gated images get signed.** cosign signs the **digest** after the image passed its own vulnerability scan. A valid signature means "this exact artifact passed this pipeline", nothing more and nothing less.
+- **Only gated images get signed.** cosign signs the **digest** after the image passed its own vulnerability scan. With every gate enabled and in `enforce`, a valid signature means "this exact artifact passed this pipeline". In `warn` or `off`, the pipeline continues and signs even when there are findings.
 - **One file to configure.** Every setting lives in [`variable.yml`](variable.yml). Templates contain logic, never configuration.
 - **No vendor lock.** Any OCI registry (GitLab, Harbor, ECR, GAR, ACR, Docker Hub), multi-arch by default, KMS-backed keys supported.
 
@@ -50,7 +50,7 @@ flowchart LR
 | `scan` | **Trivy fs**: CycloneDX SBOM of the source | SBOM cannot be produced | `sbom.cdx.json` | PS.3 |
 | `analyze` | **Dependency-Track**: SCA on the SBOM | unsuppressed Critical/High above threshold | `dtrack-findings.json` | RV.1 |
 | `build` | **buildx**: multi-arch build and push | build fails | digest → `build.env` | PS.2 |
-| `image-scan` | **Trivy image**: OS and library CVEs per platform | any finding at `DSP_TRIVY_SEVERITY` | `trivy-image-<platform>.json` | RV.1 |
+| `image-scan` | **Trivy image**: OS and library CVEs per platform | any finding at `DSP_TRIVY_SEVERITY` (by default, only those with a fix available) | `trivy-image-<platform>.json` | RV.1 |
 | `sign` | **cosign sign**: by digest, with commit, ref and pipeline annotations | signing fails | signature in registry | PS.2 |
 | `verify` | **cosign verify**: public key or identity, bound to the commit | signature missing or invalid | `cosign-verify.json` | PS.2 |
 
@@ -61,7 +61,7 @@ Feed it to your dashboard, SIEM or audit store.
 
 ## Quickstart
 
-**Requirements:** GitLab 16.0+ (self-managed or gitlab.com). A Docker-executor runner; the build job needs `privileged = true` for Docker-in-Docker. SonarQube and Dependency-Track only if you keep those controls enabled.
+**Requirements:** GitLab 16.0+ (self-managed or gitlab.com). A Docker-executor runner; the build job needs `privileged = true` for Docker-in-Docker. SonarQube and Dependency-Track are enabled by default and need your own servers; disable them in `variable.yml` if you have none.
 
 ### 1. Include the templates
 
@@ -155,7 +155,7 @@ In key mode, signatures stay out of the public Rekor log by default (`DSP_COSIGN
 ## Design decisions
 
 - **Digest everywhere.** Build exports `DSP_IMAGE_REF=repo@sha256:…`. Scan, sign and verify never touch a mutable tag.
-- **Sign after scan, verify after sign.** The signature is a claim that the gates passed. The verify step proves that a consumer can check the claim with public material only.
+- **Sign after scan, verify after sign.** In `enforce` mode, the signature is a claim that the gates passed. The verify step proves that a consumer can check the claim with public material only.
 - **No retries on gate failures.** Jobs retry infrastructure failures (`runner_system_failure`, `api_failure`, …), never `script_failure`. A red gate is a signal, not a flake.
 - **Provenance attestations are off by default.** They add `unknown/unknown` entries to the image index, which several registries and scanners mishandle. Opt in with `DSP_BUILD_PROVENANCE`.
 - **Fail fast on config.** Every job validates its required variables and names exactly what is missing and where to set it.
