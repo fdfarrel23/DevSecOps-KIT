@@ -164,7 +164,7 @@ dsp-secret-scan:
 
       rc=0
       gitleaks "$@" . || rc=$?
-      COUNT=$(grep -o '"RuleID"' gitleaks-report.json 2>/dev/null | wc -l | tr -d ' ')
+      COUNT=$(grep -o '"RuleID"' gitleaks-report.json 2>/dev/null | wc -l | tr -d ' ' || true)
 
       case "$rc" in
         0)  dsp_pass gitleaks "no secrets detected" ;;
@@ -324,7 +324,7 @@ dsp-sca-sbom:
       # DSP_SBOM_EXTRA_ARGS is intentionally word-split (e.g. "--skip-dirs tests")
       trivy fs --format cyclonedx --output sbom.cdx.json ${DSP_SBOM_EXTRA_ARGS:-} "$DSP_SBOM_PATH"
       [ -s sbom.cdx.json ] || { dsp_err "SBOM was not produced"; exit 1; }
-      COMPONENTS=$(grep -o '"bom-ref"' sbom.cdx.json | wc -l | tr -d ' ')
+      COMPONENTS=$(grep -o '"bom-ref"' sbom.cdx.json | wc -l | tr -d ' ' || true)
       dsp_pass sbom "CycloneDX SBOM generated ($COMPONENTS entries)"
   artifacts:
     when: always
@@ -390,7 +390,7 @@ dsp-sca-dependency-track:
 
       EXCL='[]'
       if [ -n "${DSP_DTRACK_EXCLUDE_FILE:-}" ] && [ -f "$DSP_DTRACK_EXCLUDE_FILE" ]; then
-        EXCL=$(grep -Ev '^[[:space:]]*(#|$)' "$DSP_DTRACK_EXCLUDE_FILE" | awk '{print $1}' | jq -R . | jq -s .)
+        EXCL=$(grep -Ev '^[[:space:]]*(#|$)' "$DSP_DTRACK_EXCLUDE_FILE" | awk '{print $1}' | jq -R . | jq -s . || true)
         dsp_log "excluded IDs from $DSP_DTRACK_EXCLUDE_FILE: $(echo "$EXCL" | jq -r 'join(", ")')"
       fi
       count() {
@@ -559,7 +559,7 @@ dsp-image-scan:
         rc=0
         trivy image "$@" --platform "$p" --format json --output "trivy-image-$slug.json" "$DSP_IMAGE_REF" || rc=$?
         trivy convert --format table "trivy-image-$slug.json" || true
-        n=$(grep -o '"VulnerabilityID"' "trivy-image-$slug.json" 2>/dev/null | wc -l | tr -d ' ')
+        n=$(grep -o '"VulnerabilityID"' "trivy-image-$slug.json" 2>/dev/null | wc -l | tr -d ' ' || true)
         TOTAL=$((TOTAL + n))
         case "$rc" in
           0)  ;;
