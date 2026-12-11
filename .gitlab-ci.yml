@@ -1,0 +1,32 @@
+# =============================================================================
+# Self-test of this repository: runs the real templates against
+# examples/sample-app. Intended to run on gitlab.com (keyless signing,
+# no secrets required). SonarQube and Dependency-Track need servers, so
+# they are off here; enable them in a fork that has them.
+# =============================================================================
+
+include:
+  - local: /templates/pipeline.yml
+  - local: /variable.yml
+
+variables:
+  DSP_BUILD_CONTEXT: "examples/sample-app"
+  DSP_DOCKERFILE: "examples/sample-app/Dockerfile"
+  DSP_CHECKOV_DIRECTORY: "examples/sample-app"
+  DSP_SBOM_PATH: "examples/sample-app"
+  DSP_ENABLE_SONARQUBE: "false"
+  DSP_ENABLE_DEPENDENCY_TRACK: "false"
+  DSP_COSIGN_MODE: "keyless"
+  # Upstream base images can carry fresh CVEs; keep the self-test green but visible.
+  DSP_TRIVY_MODE: "warn"
+
+selftest-bundle-is-fresh:
+  stage: .pre
+  image: alpine:3.21
+  script:
+    - apk add --no-cache git >/dev/null
+    - sh scripts/bundle.sh
+    - git diff --exit-code -- dist/ || { echo "dist/ is stale - run scripts/bundle.sh and commit"; exit 1; }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH

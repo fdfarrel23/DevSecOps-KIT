@@ -1,0 +1,62 @@
+# =============================================================================
+# Sign :: cosign, by digest, only after every earlier gate passed
+#
+# DSP_COSIGN_MODE=key     COSIGN_PRIVATE_KEY may be:
+#                           - a File-type CI/CD variable (path)
+#                           - the PEM content itself
+#                           - a KMS URI: hashivault://, awskms://, gcpkms://, azurekms://
+# DSP_COSIGN_MODE=keyless Sigstore Fulcio/Rekor via GitLab OIDC (gitlab.com only)
+#
+# Annotations bind the signature to this pipeline, commit and ref.
+# =============================================================================
+
+dsp-sign-image:
+  extends: .dsp_base
+  stage: sign
+  image:
+    name: $DSP_COSIGN_IMAGE
+    entrypoint: [""]
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
+  rules:
+    - if: $DSP_ENABLE_BUILD != "true"
+      when: never
+    - if: $DSP_ENABLE_SIGNING != "true"
+      when: never
+    - !reference [.dsp_rules_release, rules]
+  script:
+    - |
+      dsp_require DSP_IMAGE_REF DSP_REGISTRY DSP_REGISTRY_USER DSP_REGISTRY_PASSWORD
+      printf '%s' "$DSP_REGISTRY_PASSWORD" | cosign login "$DSP_REGISTRY" -u "$DSP_REGISTRY_USER" --password-stdin
+
+      set -- sign --yes \
+        -a "dsp.commit=$CI_COMMIT_SHA" \
+        -a "dsp.ref=$CI_COMMIT_REF_NAME" \
+        -a "dsp.pipeline=$CI_PIPELINE_URL"
+      [ "$DSP_COSIGN_RECURSIVE" = "true" ] && set -- "$@" --recursive
+
+      case "$DSP_COSIGN_MODE" in
+        key)
+          dsp_require COSIGN_PRIVATE_KEY
+          if [ -f "$COSIGN_PRIVATE_KEY" ]; then KEYREF="$COSIGN_PRIVATE_KEY"
+          elif printf '%s' "$COSIGN_PRIVATE_KEY" | grep -Eq '^[a-z]+://'; then KEYREF="$COSIGN_PRIVATE_KEY"
+          else KEYREF="env://COSIGN_PRIVATE_KEY"
+          fi
+          set -- "$@" --key "$KEYREF" --tlog-upload="$DSP_COSIGN_TLOG_UPLOAD"
+          ;;
+        keyless)
+          dsp_require SIGSTORE_ID_TOKEN
+          ;;
+        *)
+          dsp_err "DSP_COSIGN_MODE must be key|keyless (got '$DSP_COSIGN_MODE')"; exit 1 ;;
+      esac
+
+      dsp_log "sign $DSP_IMAGE_REF (mode: $DSP_COSIGN_MODE)"
+      cosign "$@" "$DSP_IMAGE_REF"
+      dsp_pass signing "signed $DSP_IMAGE_REF (mode: $DSP_COSIGN_MODE)"
+  artifacts:
+    when: always
+    expire_in: 90 days
+    paths:
+      - dsp-summary-signing.json

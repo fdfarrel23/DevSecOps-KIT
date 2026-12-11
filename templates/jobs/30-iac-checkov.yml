@@ -1,0 +1,46 @@
+# =============================================================================
+# IaC & Dockerfile misconfiguration :: Checkov
+# Repo-level config is honoured automatically (.checkov.yaml in DSP_CHECKOV_DIRECTORY).
+# Inline suppressions (#checkov:skip=CKV_X:reason) are honoured by Checkov.
+# =============================================================================
+
+dsp-iac-checkov:
+  extends: .dsp_base
+  stage: scan
+  image:
+    name: $DSP_CHECKOV_IMAGE
+    entrypoint: [""]
+  rules:
+    - if: $DSP_ENABLE_CHECKOV != "true"
+      when: never
+    - !reference [.dsp_rules_scan, rules]
+  allow_failure:
+    exit_codes: [3]
+  script:
+    - |
+      MODE=$(dsp_mode DSP_CHECKOV_MODE)
+      set -- -d "$DSP_CHECKOV_DIRECTORY" --compact --quiet \
+        -o cli -o junitxml --output-file-path console,checkov-results --framework
+      for f in $(dsp_list "$DSP_CHECKOV_FRAMEWORKS"); do set -- "$@" "$f"; done
+      if [ -n "${DSP_CHECKOV_SKIP_CHECKS:-}" ]; then
+        dsp_log "skipped checks: $DSP_CHECKOV_SKIP_CHECKS"
+        set -- "$@" --skip-check "$DSP_CHECKOV_SKIP_CHECKS"
+      fi
+
+      rc=0
+      checkov "$@" || rc=$?
+      FAILED=$(grep -o 'failures="[0-9]*"' checkov-results/results_junitxml.xml 2>/dev/null | head -1 | grep -o '[0-9]*' || echo "?")
+
+      case "$rc" in
+        0) dsp_pass checkov "no failed checks (frameworks: $DSP_CHECKOV_FRAMEWORKS)" ;;
+        1) dsp_gate checkov "$MODE" "$FAILED failed check(s) - see job log / JUnit report" ;;
+        *) dsp_err "checkov did not complete (exit $rc)"; exit 1 ;;
+      esac
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - checkov-results/
+      - dsp-summary-checkov.json
+    reports:
+      junit: checkov-results/results_junitxml.xml

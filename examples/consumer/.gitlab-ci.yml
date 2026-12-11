@@ -1,0 +1,11 @@
+# Option A (recommended): templates imported into your GitLab instance,
+# pinned by tag. Nested includes resolve inside the template project.
+include:
+  - project: "<group>/devsecops-pipeline"
+    ref: "v1.0.0"
+    file: "/templates/pipeline.yml"
+  - local: "variable.yml"
+
+# Runner selection for every job (optional):
+# default:
+#   tags: ["docker"]

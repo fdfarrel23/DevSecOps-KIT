@@ -1,0 +1,38 @@
+# =============================================================================
+# SCA (1/2) :: source SBOM with Trivy (CycloneDX)
+# Consumed by dsp-sca-dependency-track; also published as a GitLab
+# CycloneDX report and kept as release evidence.
+# =============================================================================
+
+dsp-sca-sbom:
+  extends: .dsp_base
+  stage: scan
+  image:
+    name: $DSP_TRIVY_IMAGE
+    entrypoint: [""]
+  variables:
+    TRIVY_CACHE_DIR: .trivycache/
+    TRIVY_NO_PROGRESS: "true"
+  cache:
+    key: dsp-trivy
+    paths:
+      - .trivycache/
+  rules:
+    - if: $DSP_ENABLE_SBOM != "true"
+      when: never
+    - !reference [.dsp_rules_scan, rules]
+  script:
+    - |
+      # DSP_SBOM_EXTRA_ARGS is intentionally word-split (e.g. "--skip-dirs tests")
+      trivy fs --format cyclonedx --output sbom.cdx.json ${DSP_SBOM_EXTRA_ARGS:-} "$DSP_SBOM_PATH"
+      [ -s sbom.cdx.json ] || { dsp_err "SBOM was not produced"; exit 1; }
+      COMPONENTS=$(grep -o '"bom-ref"' sbom.cdx.json | wc -l | tr -d ' ')
+      dsp_pass sbom "CycloneDX SBOM generated ($COMPONENTS entries)"
+  artifacts:
+    when: always
+    expire_in: 90 days
+    paths:
+      - sbom.cdx.json
+      - dsp-summary-sbom.json
+    reports:
+      cyclonedx: sbom.cdx.json

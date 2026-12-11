@@ -1,0 +1,5 @@
+# Copy to .devsecops/dtrack-exclude.txt (DSP_DTRACK_EXCLUDE_FILE).
+# One vulnerability ID per line; text after the ID is ignored.
+# Prefer auditing findings as "suppressed" in Dependency-Track itself:
+# that keeps who/why/when in the DT audit trail.
+CVE-2024-00000   accepted until 2027-01-31, ticket SEC-123

@@ -1,0 +1,24 @@
+# =============================================================================
+# DevSecOps Pipeline :: entry point (use with include:project)
+#
+#   include:
+#     - project: <group>/devsecops-pipeline
+#       ref: v1.0.0
+#       file: /templates/pipeline.yml
+#     - local: variable.yml
+#
+# For include:remote use the single-file bundle: dist/devsecops-pipeline.yml
+# =============================================================================
+
+include:
+  - local: /templates/stages.yml
+  - local: /templates/base.yml
+  - local: /templates/jobs/10-secret-scan.yml
+  - local: /templates/jobs/20-sast-sonarqube.yml
+  - local: /templates/jobs/30-iac-checkov.yml
+  - local: /templates/jobs/40-sca-sbom.yml
+  - local: /templates/jobs/50-sca-dependency-track.yml
+  - local: /templates/jobs/60-build-image.yml
+  - local: /templates/jobs/70-image-scan.yml
+  - local: /templates/jobs/80-sign-image.yml
+  - local: /templates/jobs/90-verify-signature.yml

@@ -1,0 +1,84 @@
+# =============================================================================
+# SCA (2/2) :: Dependency-Track upload, wait for analysis, gate on findings
+# Counts unsuppressed findings per severity. Findings audited as
+# suppressed in Dependency-Track never count. IDs listed in
+# DSP_DTRACK_EXCLUDE_FILE (one per line, # comments) are excluded too.
+# =============================================================================
+
+dsp-sca-dependency-track:
+  extends: .dsp_base
+  stage: analyze
+  image: $DSP_TOOLS_IMAGE
+  rules:
+    - if: $DSP_ENABLE_SBOM != "true"
+      when: never
+    - if: $DSP_ENABLE_DEPENDENCY_TRACK != "true"
+      when: never
+    - !reference [.dsp_rules_scan, rules]
+  allow_failure:
+    exit_codes: [3]
+  script:
+    - |
+      dsp_ensure_tools curl jq
+      dsp_require DTRACK_URL DTRACK_API_KEY DSP_DTRACK_PROJECT_NAME DSP_DTRACK_PROJECT_VERSION
+      MODE=$(dsp_mode DSP_DTRACK_MODE)
+      [ -s sbom.cdx.json ] || { dsp_err "sbom.cdx.json missing - dsp-sca-sbom must run first"; exit 1; }
+      API="${DTRACK_URL%/}/api"
+      dt() { curl -fsS -H "X-Api-Key: $DTRACK_API_KEY" "$@"; }
+
+      dsp_log "upload SBOM -> $DSP_DTRACK_PROJECT_NAME @ $DSP_DTRACK_PROJECT_VERSION"
+      set -- --form-string "autoCreate=true" \
+        --form-string "projectName=$DSP_DTRACK_PROJECT_NAME" \
+        --form-string "projectVersion=$DSP_DTRACK_PROJECT_VERSION" \
+        -F "bom=@sbom.cdx.json"
+      [ -n "${DSP_DTRACK_PARENT_UUID:-}" ] && set -- "$@" --form-string "parentUUID=$DSP_DTRACK_PARENT_UUID"
+      TOKEN=$(dt -X POST "$@" "$API/v1/bom" | jq -r '.token // empty')
+      [ -n "$TOKEN" ] || { dsp_err "upload rejected (check API key permission BOM_UPLOAD + PROJECT_CREATION_UPLOAD)"; exit 1; }
+
+      dsp_log "waiting for BOM processing + vulnerability analysis (timeout ${DSP_DTRACK_TIMEOUT}s)"
+      # /v1/event/token (DT >= 4.11), falling back to /v1/bom/token (older releases)
+      if dt "$API/v1/event/token/$TOKEN" >/dev/null 2>&1; then EP=event; else EP=bom; fi
+      waited=0
+      while :; do
+        P=$(dt "$API/v1/$EP/token/$TOKEN" | jq -r '.processing')
+        [ "$P" = "false" ] && break
+        [ "$waited" -ge "$DSP_DTRACK_TIMEOUT" ] && { dsp_err "analysis timeout after ${waited}s"; exit 1; }
+        sleep 5; waited=$((waited + 5))
+      done
+
+      UUID=$(dt -G --data-urlencode "name=$DSP_DTRACK_PROJECT_NAME" \
+        --data-urlencode "version=$DSP_DTRACK_PROJECT_VERSION" "$API/v1/project/lookup" | jq -r '.uuid')
+      dt "$API/v1/finding/project/$UUID" > dtrack-findings.json
+
+      EXCL='[]'
+      if [ -n "${DSP_DTRACK_EXCLUDE_FILE:-}" ] && [ -f "$DSP_DTRACK_EXCLUDE_FILE" ]; then
+        EXCL=$(grep -Ev '^[[:space:]]*(#|$)' "$DSP_DTRACK_EXCLUDE_FILE" | awk '{print $1}' | jq -R . | jq -s .)
+        dsp_log "excluded IDs from $DSP_DTRACK_EXCLUDE_FILE: $(echo "$EXCL" | jq -r 'join(", ")')"
+      fi
+      count() {
+        jq --arg s "$1" --argjson ex "$EXCL" \
+          '[.[] | select(.vulnerability.severity == $s) | select((.vulnerability.vulnId as $id | $ex | index($id)) | not)] | length' \
+          dtrack-findings.json
+      }
+      CRIT=$(count CRITICAL); HIGH=$(count HIGH); MED=$(count MEDIUM); LOW=$(count LOW)
+
+      echo
+      printf '%-10s %-20s %-40s\n' SEVERITY ID COMPONENT
+      jq -r --argjson ex "$EXCL" '.[]
+        | select(.vulnerability.severity == "CRITICAL" or .vulnerability.severity == "HIGH")
+        | select((.vulnerability.vulnId as $id | $ex | index($id)) | not)
+        | [.vulnerability.severity, .vulnerability.vulnId, (.component.name + "@" + (.component.version // "?"))] | @tsv' \
+        dtrack-findings.json | awk -F'\t' '{printf "%-10s %-20s %-40s\n", $1, $2, $3}'
+      echo
+
+      RESULT="critical=$CRIT (max $DSP_DTRACK_MAX_CRITICAL) high=$HIGH (max $DSP_DTRACK_MAX_HIGH) medium=$MED low=$LOW project=$UUID"
+      if [ "$CRIT" -gt "$DSP_DTRACK_MAX_CRITICAL" ] || [ "$HIGH" -gt "$DSP_DTRACK_MAX_HIGH" ]; then
+        dsp_gate dependency-track "$MODE" "$RESULT"
+      fi
+      dsp_pass dependency-track "$RESULT"
+  artifacts:
+    when: always
+    expire_in: 90 days
+    paths:
+      - dtrack-findings.json
+      - dsp-summary-dependency-track.json

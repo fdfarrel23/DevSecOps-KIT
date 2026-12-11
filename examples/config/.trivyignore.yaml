@@ -1,0 +1,6 @@
+# Trivy YAML ignore file. Set DSP_TRIVY_IGNOREFILE: ".trivyignore.yaml".
+# expired_at makes an accepted risk re-surface automatically.
+vulnerabilities:
+  - id: CVE-2024-00000
+    statement: "Not reachable: vulnerable function is never called. Ticket SEC-123."
+    expired_at: 2027-01-31

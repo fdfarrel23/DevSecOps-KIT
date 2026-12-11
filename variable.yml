@@ -1,0 +1,220 @@
+# =============================================================================
+#  variable.yml — the single configuration file of DevSecOps Pipeline
+# -----------------------------------------------------------------------------
+#  1. Copy this file to the root of your repository.
+#  2. Edit the values below. Every setting the pipeline reads is listed here.
+#  3. Include it after the templates:
+#
+#       include:
+#         - project: <group>/devsecops-pipeline
+#           ref: v1.0.0
+#           file: /templates/pipeline.yml
+#         - local: variable.yml
+#
+#  Precedence (GitLab): CI/CD Variables in project/group settings override
+#  this file. Use that to override per project without forking.
+#
+#  SECRETS NEVER GO IN THIS FILE. They are listed in section 0 by name only.
+# =============================================================================
+
+variables:
+
+  # ===========================================================================
+  # 0. SECRETS — set in Settings > CI/CD > Variables (Masked + Protected).
+  #    Listed here by name only. Do NOT uncomment and fill in values.
+  # ---------------------------------------------------------------------------
+  #  Name                    Required when                  Notes
+  #  DSP_REGISTRY_PASSWORD   registry is not GitLab's       defaults to $CI_REGISTRY_PASSWORD (section 7)
+  #  SONAR_TOKEN             DSP_ENABLE_SONARQUBE=true      SonarQube "Project Analysis" token
+  #  DTRACK_API_KEY          DSP_ENABLE_DEPENDENCY_TRACK    team key with BOM_UPLOAD, PROJECT_CREATION_UPLOAD, VIEW_PORTFOLIO, VIEW_VULNERABILITY
+  #  COSIGN_PRIVATE_KEY      DSP_COSIGN_MODE=key            type File (PEM) — or a KMS URI such as hashivault://dsp-signing
+  #  COSIGN_PASSWORD         DSP_COSIGN_MODE=key + PEM key  password of the encrypted cosign key
+  #  COSIGN_PUBLIC_KEY       optional                       alternative to committing cosign.pub (section 10)
+  # ===========================================================================
+
+
+  # ===========================================================================
+  # 1. GLOBAL BEHAVIOUR
+  # ===========================================================================
+
+  # Default gate mode for every scanner.
+  #   enforce : a failed gate fails the job and stops the pipeline
+  #   warn    : a failed gate exits 3 -> "passed with warnings", pipeline continues
+  #   off     : findings are reported, never fail
+  DSP_GATE_MODE:
+    value: "enforce"
+    options: ["enforce", "warn", "off"]
+    description: "Default gate mode for all scanners (per-tool override in section 2)."
+
+  # Refs that build, scan, sign and verify an image. Regex, GitLab syntax.
+  DSP_RELEASE_BRANCHES: "/^(main|master)$/"
+  DSP_RELEASE_ON_TAGS: "true"
+
+  # Clone depth for history-aware scanners (gitleaks, sonarqube). 0 = full.
+  DSP_SCAN_GIT_DEPTH: "0"
+
+  # Small utility image (needs sh; curl + jq are installed with apk if missing).
+  DSP_TOOLS_IMAGE: "alpine:3.21"
+
+
+  # ===========================================================================
+  # 2. FEATURE SWITCHES & PER-TOOL GATE MODE
+  #    Mode empty = inherit DSP_GATE_MODE.
+  # ===========================================================================
+
+  DSP_ENABLE_GITLEAKS: "true"
+  DSP_GITLEAKS_MODE: ""
+
+  DSP_ENABLE_SONARQUBE: "true"
+  DSP_SONAR_MODE: ""
+
+  DSP_ENABLE_CHECKOV: "true"
+  DSP_CHECKOV_MODE: ""
+
+  DSP_ENABLE_SBOM: "true"
+
+  DSP_ENABLE_DEPENDENCY_TRACK: "true"
+  DSP_DTRACK_MODE: ""
+
+  DSP_ENABLE_BUILD: "true"
+
+  DSP_ENABLE_IMAGE_SCAN: "true"
+  DSP_TRIVY_MODE: ""
+
+  DSP_ENABLE_SIGNING: "true"
+
+  DSP_ENABLE_VERIFY: "true"
+  DSP_VERIFY_MODE: ""
+
+
+  # ===========================================================================
+  # 3. SECRET DETECTION — Gitleaks
+  # ===========================================================================
+
+  DSP_GITLEAKS_IMAGE: "ghcr.io/gitleaks/gitleaks:v8.21.2"
+  # MR pipelines: "diff" = only commits in the MR, "full" = whole history.
+  DSP_GITLEAKS_SCOPE: "diff"
+  # Custom rules/allowlist. Used only if the file exists. .gitleaksignore is always honoured.
+  DSP_GITLEAKS_CONFIG: ".gitleaks.toml"
+
+
+  # ===========================================================================
+  # 4. SAST — SonarQube / SonarCloud
+  # ===========================================================================
+
+  DSP_SONAR_IMAGE: "sonarsource/sonar-scanner-cli:11"
+  SONAR_HOST_URL: ""                                    # e.g. https://sonarqube.example.com
+  DSP_SONAR_PROJECT_KEY: "$CI_PROJECT_PATH_SLUG"
+  DSP_SONAR_PROJECT_NAME: "$CI_PROJECT_NAME"
+  # "true" only on Developer Edition+ / SonarCloud (branch + MR decoration).
+  DSP_SONAR_BRANCH_ANALYSIS: "false"
+  DSP_SONAR_QUALITYGATE_TIMEOUT: "300"                  # seconds
+  # Extra scanner args, space separated. Prefer sonar-project.properties in the repo.
+  DSP_SONAR_EXTRA_ARGS: ""
+
+
+  # ===========================================================================
+  # 5. IaC / DOCKERFILE — Checkov
+  # ===========================================================================
+
+  DSP_CHECKOV_IMAGE: "bridgecrew/checkov:3"
+  DSP_CHECKOV_DIRECTORY: "."
+  # Comma separated. See `checkov --list-frameworks`.
+  DSP_CHECKOV_FRAMEWORKS: "dockerfile,kubernetes,terraform,gitlab_ci"
+  # Comma separated check IDs to skip repo-wide, e.g. "CKV_DOCKER_2,CKV_K8S_43".
+  DSP_CHECKOV_SKIP_CHECKS: ""
+
+
+  # ===========================================================================
+  # 6. SCA — SBOM (Trivy) + Dependency-Track
+  # ===========================================================================
+
+  DSP_TRIVY_IMAGE: "aquasec/trivy:0.69.3"               # shared with image scan
+  DSP_SBOM_PATH: "."
+  DSP_SBOM_EXTRA_ARGS: ""                               # e.g. "--skip-dirs tests"
+
+  DTRACK_URL: ""                                        # e.g. https://dtrack.example.com (API base, no /api)
+  DSP_DTRACK_PROJECT_NAME: "$CI_PROJECT_PATH"
+  DSP_DTRACK_PROJECT_VERSION: "$CI_COMMIT_REF_NAME"
+  DSP_DTRACK_PARENT_UUID: ""                            # optional: group projects under a parent
+  DSP_DTRACK_MAX_CRITICAL: "0"
+  DSP_DTRACK_MAX_HIGH: "0"
+  DSP_DTRACK_TIMEOUT: "300"                             # seconds to wait for analysis
+  # Vulnerability IDs to exclude from the gate, one per line. Used if it exists.
+  DSP_DTRACK_EXCLUDE_FILE: ".devsecops/dtrack-exclude.txt"
+
+
+  # ===========================================================================
+  # 7. REGISTRY & IMAGE NAMING — any OCI registry
+  #    Defaults target the GitLab Container Registry of this project.
+  #    Harbor example:
+  #      DSP_REGISTRY: "harbor.example.com"
+  #      DSP_REGISTRY_USER: "robot$$team+ci"     <- write $ as $$ (GitLab expands $)
+  #      DSP_IMAGE_REPOSITORY: "harbor.example.com/team/my-service"
+  #      DSP_REGISTRY_PASSWORD -> CI/CD Variable (masked, "Expand variable reference" OFF)
+  # ===========================================================================
+
+  DSP_REGISTRY: "$CI_REGISTRY"
+  DSP_REGISTRY_USER: "$CI_REGISTRY_USER"
+  DSP_REGISTRY_PASSWORD: "$CI_REGISTRY_PASSWORD"        # reference only; override as a masked CI/CD Variable
+  DSP_IMAGE_REPOSITORY: "$CI_REGISTRY_IMAGE"
+  # Tag on branches. On git tags the git tag name is used.
+  DSP_IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+  # Additional mutable tags, comma separated (e.g. "latest"). Signatures bind to the digest.
+  DSP_IMAGE_EXTRA_TAGS: ""
+
+
+  # ===========================================================================
+  # 8. BUILD — buildx multi-arch
+  # ===========================================================================
+
+  DSP_DOCKER_IMAGE: "docker:29.2.1"
+  DSP_DIND_IMAGE: "docker:29.2.1-dind"
+  DSP_BUILDKIT_IMAGE: "moby/buildkit:buildx-stable-1"
+  DSP_BINFMT_IMAGE: "tonistiigi/binfmt:qemu-v10.2.3"    # used only for non-native platforms
+  DSP_BUILD_PLATFORMS: "linux/amd64,linux/arm64"
+  DSP_DOCKERFILE: "Dockerfile"
+  DSP_BUILD_CONTEXT: "."
+  # Space separated KEY=VALUE pairs (no spaces inside values). Never pass secrets here.
+  DSP_BUILD_ARGS: ""
+  # Registry-backed layer cache stored at <repository>:<cache tag>.
+  DSP_BUILD_CACHE: "true"
+  DSP_BUILD_CACHE_TAG: "buildcache"
+  # "false" keeps a clean image index (best registry/scanner compatibility).
+  DSP_BUILD_PROVENANCE: "false"
+  DSP_BUILD_EXTRA_ARGS: ""                              # e.g. "--target runtime"
+
+
+  # ===========================================================================
+  # 9. IMAGE SCAN — Trivy
+  # ===========================================================================
+
+  DSP_TRIVY_SEVERITY: "CRITICAL,HIGH"                   # any finding at these severities fails the gate
+  DSP_TRIVY_IGNORE_UNFIXED: "true"                      # gate only on vulnerabilities with a fix
+  DSP_TRIVY_IGNOREFILE: ".trivyignore"                  # or .trivyignore.yaml (supports expired_at)
+  DSP_TRIVY_PLATFORMS: ""                               # empty = every platform in DSP_BUILD_PLATFORMS
+  DSP_TRIVY_TIMEOUT: "10m"
+  # Air-gapped / mirrored DB: uncomment and point at your OCI mirror (native Trivy variables).
+  # TRIVY_DB_REPOSITORY: "registry.example.com/mirror/trivy-db:2"
+  # TRIVY_JAVA_DB_REPOSITORY: "registry.example.com/mirror/trivy-java-db:1"
+
+
+  # ===========================================================================
+  # 10. SIGN & VERIFY — cosign
+  # ===========================================================================
+
+  DSP_COSIGN_IMAGE: "ghcr.io/sigstore/cosign/cosign:v2.4.1-dev"   # -dev variant ships a shell
+  DSP_COSIGN_MODE:
+    value: "key"
+    options: ["key", "keyless"]
+    description: "key = your key / KMS (any GitLab). keyless = Sigstore OIDC (gitlab.com only)."
+  # key mode: upload signatures to the public Rekor log? "false" keeps image
+  # digests and repository names private. Verification then skips the tlog.
+  DSP_COSIGN_TLOG_UPLOAD: "false"
+  # Also sign every per-platform manifest of the multi-arch index.
+  DSP_COSIGN_RECURSIVE: "false"
+  # key mode: public key committed in the repo (used when COSIGN_PUBLIC_KEY is not set).
+  DSP_COSIGN_PUBLIC_KEY_FILE: "cosign.pub"
+  # keyless mode: expected certificate issuer and identity.
+  DSP_COSIGN_OIDC_ISSUER: "$CI_SERVER_URL"
+  DSP_COSIGN_IDENTITY_REGEXP: "^$CI_SERVER_URL/$CI_PROJECT_PATH//"

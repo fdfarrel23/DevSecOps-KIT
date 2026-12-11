@@ -1,0 +1,5 @@
+# Option B: straight from GitHub, no import. Uses the single-file bundle.
+# Pin a tag, never a branch: a remote include runs with your CI secrets.
+include:
+  - remote: "https://raw.githubusercontent.com/<your-org>/devsecops-pipeline/v1.0.0/dist/devsecops-pipeline.yml"
+  - local: "variable.yml"

@@ -1,0 +1,4 @@
+# Checkov reads this automatically from DSP_CHECKOV_DIRECTORY.
+# Prefer inline suppressions with a reason:  # checkov:skip=CKV_DOCKER_2:healthcheck handled by k8s probes
+skip-path:
+  - tests/fixtures

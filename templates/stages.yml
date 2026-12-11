@@ -1,0 +1,22 @@
+# =============================================================================
+# DevSecOps Pipeline :: stages & workflow
+# If your own .gitlab-ci.yml declares `stages:`, it replaces this list —
+# keep these six stages in it (you may add your own around them).
+# =============================================================================
+
+stages:
+  - scan          # gitleaks, sonarqube, checkov, sbom
+  - analyze       # dependency-track upload + gate
+  - build         # buildx multi-arch build + push (by digest)
+  - image-scan    # trivy image scan per platform
+  - sign          # cosign sign (only images that passed every gate)
+  - verify        # cosign verify (signature is retrievable and valid)
+
+# One pipeline per change: MR pipelines for MRs, branch pipelines otherwise.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"
+      when: never
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH
