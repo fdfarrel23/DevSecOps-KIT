@@ -80,7 +80,7 @@ include:
 
 ```yaml
 include:
-  - remote: "https://raw.githubusercontent.com/<your-org>/devsecops-pipeline/v1.0.0/dist/devsecops-pipeline.yml"
+  - remote: "https://raw.githubusercontent.com/fdfarrel23/DevSecOps-KIT/v1.0.0/dist/devsecops-pipeline.yml"
   - local: "variable.yml"
 ```
 A remote include runs with your CI secrets. Pin a tag and review the diff before every upgrade.
@@ -98,7 +98,7 @@ DSP_IMAGE_REPOSITORY: "harbor.example.com/team/my-service"
 DSP_REGISTRY_USER: "robot$$team+ci"                      # $ is written as $$
 ```
 
-### 3. Add secrets (CI/CD Variables → Masked + Protected)
+### 3. Add secrets (CI/CD Variables → Masked)
 
 | Variable | For |
 |---|---|
@@ -106,6 +106,8 @@ DSP_REGISTRY_USER: "robot$$team+ci"                      # $ is written as $$
 | `DTRACK_API_KEY` | Dependency-Track |
 | `DSP_REGISTRY_PASSWORD` | registry, if not the GitLab registry |
 | `COSIGN_PRIVATE_KEY`, `COSIGN_PASSWORD` | signing (key mode) |
+
+Do not mark `SONAR_TOKEN` or `DTRACK_API_KEY` as **Protected**: merge request pipelines need them. Mark the other secrets Protected only if `main` and your release tags are protected.
 
 The fastest way to get the signing material:
 
@@ -185,7 +187,7 @@ Free is the complete pipeline for a repository, and that will not change. **Pro*
 | **Multi-repo onboarding**: bulk MR script, Renovate-driven upgrades | | ✅ |
 | Commercial license and support | | ✅ |
 
-→ **Get Pro:** `<link to your store>`
+→ **Get Pro:** [DevSecOps Pipeline Pro for GitLab](https://buy.polar.sh/polar_cl_FvPzE18bryEtB0wpTsntxstOcUUnhUvXgaOOA3tWSyr)
 
 ## Contributing and security
 

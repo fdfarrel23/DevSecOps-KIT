@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please **do not** open a public issue for security problems in these templates.
-Instead, email **<security-contact@example.com>** with:
+Instead, email **fdfarrel23@gmail.com** with:
 
 - the affected file(s) and version (`VERSION` or git tag),
 - a description of the issue and its impact,
