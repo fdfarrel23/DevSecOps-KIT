@@ -17,3 +17,14 @@
 | Build/sign jobs never appear | Ref is not a release ref | Adjust `DSP_RELEASE_BRANCHES` (regex) or `DSP_RELEASE_ON_TAGS`. |
 | My `stages:` broke the pipeline | Your list replaced ours | Include `scan, analyze, build, image-scan, sign, verify` in your list. |
 | Air-gapped / mirrored images | Default images come from public registries | Point every `DSP_*_IMAGE` variable at your mirror. Trivy also needs its DB mirrored (`TRIVY_DB_REPOSITORY`). |
+
+## Build job fails on Docker-in-Docker TLS
+
+The build job uses TLS Docker-in-Docker (DOCKER_HOST tcp://docker:2376, certificates in /certs/client). That needs a runner configured with a /certs/client volume. Without it you see "Docker daemon not reachable". On the gitlab.com shared runners the build can instead fail with "could not create a builder instance with TLS data loaded from environment".
+
+Either add the volume to the runner (volumes = ["/certs/client", "/cache"] in config.toml), or override the job with plain-TCP Docker-in-Docker in your .gitlab-ci.yml, after the include:
+
+```yaml
+dsp-build-image:
+  variables: {DOCKER_HOST: "tcp://docker:2375", DOCKER_TLS_CERTDIR: "", DOCKER_TLS_VERIFY: "", DOCKER_CERT_PATH: ""}
+```
