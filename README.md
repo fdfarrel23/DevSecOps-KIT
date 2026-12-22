@@ -12,7 +12,17 @@
 </div>
 
 ---
+## See it run
 
+| Passing | Blocked |
+|---|---|
+| ![All stages green](docs/images/pipeline-green.png) | ![Gate blocks a leaked secret](docs/images/pipeline-blocked.png) |
+
+![Gate summary](docs/images/gate-summary.png)
+
+*Self-test on gitlab.com: scan, build, image scan, sign, verify.*
+
+---
 Most "DevSecOps templates" run six scanners, set every job to `allow_failure: true`, and call
 it security. This one is opinionated the other way:
 
