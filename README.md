@@ -77,6 +77,8 @@ Feed it to your dashboard, SIEM or audit store.
 
 **Requirements:** GitLab 16.0+ (self-managed or gitlab.com). A Docker-executor runner; the build job needs `privileged = true` for Docker-in-Docker. SonarQube and Dependency-Track are enabled by default and need your own servers; disable them in `variable.yml` if you have none.
 
+> **Runner note:** the build job expects TLS Docker-in-Docker, which needs a runner volume for /certs/client. On runners without it, and on gitlab.com shared runners, the build can fail with "Docker daemon not reachable" or a buildx TLS error. If that happens, override the build job to use plain-TCP Docker-in-Docker; see [docs/troubleshooting.md](docs/troubleshooting.md).
+
 ### 1. Include the templates
 
 Import this repository into your GitLab instance (recommended: you own and review what runs with your secrets). Then add to `.gitlab-ci.yml`:
