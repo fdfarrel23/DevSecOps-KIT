@@ -14,8 +14,6 @@
 ---
 ## See it run
 
-## See it run
-
 **Passing: every stage green**
 
 ![All stages green](docs/images/pipeline-green.png)
