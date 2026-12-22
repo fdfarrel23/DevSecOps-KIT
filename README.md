@@ -14,9 +14,15 @@
 ---
 ## See it run
 
-| Passing | Blocked |
-|---|---|
-| ![All stages green](docs/images/pipeline-green.png) | ![Gate blocks a leaked secret](docs/images/pipeline-blocked.png) |
+## See it run
+
+**Passing: every stage green**
+
+![All stages green](docs/images/pipeline-green.png)
+
+**Blocked: the gate stops the pipeline before sign and verify**
+
+![Gate blocks a leaked secret](docs/images/pipeline-blocked.png)
 
 ![Gate summary](docs/images/gate-summary.png)
 
